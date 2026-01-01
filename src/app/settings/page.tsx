@@ -34,7 +34,7 @@ export default function SettingsPage() {
     try {
       await api.disconnectYouTube();
       setYoutubeStatus({ connected: false });
-    } catch (err) {
+    } catch {
       alert("Failed to disconnect YouTube");
     }
   };

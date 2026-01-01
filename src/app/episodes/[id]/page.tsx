@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { api, Episode, AudioJob, PublishStatus, SEOMetadata } from "@/lib/api";
+import Image from "next/image";
+import { api, Episode, AudioJob, PublishStatus } from "@/lib/api";
 
 export default function EpisodeDetailPage() {
   const params = useParams();
@@ -13,37 +14,34 @@ export default function EpisodeDetailPage() {
   const [episode, setEpisode] = useState<Episode | null>(null);
   const [audioJob, setAudioJob] = useState<AudioJob | null>(null);
   const [publishStatus, setPublishStatus] = useState<PublishStatus | null>(null);
-  const [metadata, setMetadata] = useState<SEOMetadata | null>(null);
   const [thumbnail, setThumbnail] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<"script" | "audio" | "publish">("script");
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (episodeId) loadData();
-  }, [episodeId]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [ep, audio, status, meta, thumb] = await Promise.all([
+      const [ep, audio, status, thumb] = await Promise.all([
         api.getEpisode(episodeId),
         api.getEpisodeAudioStatus(episodeId),
         api.getPublishStatus(episodeId).catch(() => null),
-        api.getSEOMetadata(episodeId),
         api.getThumbnail(episodeId),
       ]);
       setEpisode(ep);
       setAudioJob(audio);
       setPublishStatus(status);
-      setMetadata(meta);
       setThumbnail(thumb?.thumbnail_url || null);
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error("Failed to load data:", error);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [episodeId]);
+
+  useEffect(() => {
+    if (episodeId) loadData();
+  }, [episodeId, loadData]);
 
   const handleGenerateAudio = async () => {
     setActionLoading("audio");
@@ -57,7 +55,7 @@ export default function EpisodeDetailPage() {
         current = await api.getAudioStatus(current.id);
         setAudioJob(current);
       }
-    } catch (err) {
+    } catch {
       alert("Failed to generate audio");
     } finally {
       setActionLoading(null);
@@ -67,10 +65,9 @@ export default function EpisodeDetailPage() {
   const handleGenerateMetadata = async () => {
     setActionLoading("metadata");
     try {
-      const meta = await api.generateSEOMetadata(episodeId);
-      setMetadata(meta);
+      await api.generateSEOMetadata(episodeId);
       await loadData();
-    } catch (err) {
+    } catch {
       alert("Failed to generate metadata");
     } finally {
       setActionLoading(null);
@@ -83,7 +80,7 @@ export default function EpisodeDetailPage() {
       const result = await api.generateThumbnail(episodeId);
       setThumbnail(result.thumbnail_url);
       await loadData();
-    } catch (err) {
+    } catch {
       alert("Failed to generate thumbnail");
     } finally {
       setActionLoading(null);
@@ -96,7 +93,7 @@ export default function EpisodeDetailPage() {
       const result = await api.publishToYouTube(episodeId);
       window.open(result.url, "_blank");
       await loadData();
-    } catch (err) {
+    } catch {
       alert("Failed to publish to YouTube");
     } finally {
       setActionLoading(null);
@@ -108,7 +105,7 @@ export default function EpisodeDetailPage() {
     try {
       await api.deleteEpisode(episodeId);
       router.push("/episodes");
-    } catch (err) {
+    } catch {
       alert("Failed to delete episode");
     }
   };
@@ -305,10 +302,13 @@ export default function EpisodeDetailPage() {
           {thumbnail && (
             <div className="card p-6">
               <h2 className="text-lg font-semibold mb-4">Thumbnail</h2>
-              <img
+              <Image
                 src={thumbnail}
                 alt="Episode thumbnail"
-                className="w-64 h-64 object-cover rounded-lg"
+                width={256}
+                height={256}
+                className="object-cover rounded-lg"
+                unoptimized
               />
             </div>
           )}

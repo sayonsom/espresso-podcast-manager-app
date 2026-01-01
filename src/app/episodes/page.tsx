@@ -30,7 +30,7 @@ export default function EpisodesPage() {
     try {
       await api.deleteEpisode(id);
       setEpisodes((prev) => prev.filter((e) => e.id !== id));
-    } catch (err) {
+    } catch {
       alert("Failed to delete episode");
     }
   };
